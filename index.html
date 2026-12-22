@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Mi VTuber — Escribe y habla por ti</title>
+<meta name="description" content="Escribe un texto y tu avatar lo dice hablando, moviendo la boca y parpadeando. Gratis, sin instalar nada.">
+<style>
+  *{box-sizing:border-box;margin:0;padding:0}
+  :root{--bg:#17102a;--panel:#241843;--panel2:#2d1b4e;--accent:#e843c8;--accent2:#8b5cf6;--text:#fff;--muted:#c9b8f5}
+  body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--text);min-height:100vh}
+  header{padding:14px 18px;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+  header h1{font-size:22px}
+  header p{color:var(--muted);font-size:14px;width:100%}
+  main{display:grid;grid-template-columns:minmax(300px,560px) 1fr;gap:16px;padding:0 18px 22px;max-width:1180px;margin:0 auto}
+  @media(max-width:820px){main{grid-template-columns:1fr}}
+  /* Escenario */
+  #stage{position:relative;border-radius:20px;overflow:hidden;min-height:420px;display:flex;align-items:flex-end;justify-content:center;background:radial-gradient(120% 100% at 50% 0%,#4c2a85 0%,#2d1b4e 55%,#1d1136 100%);transition:background .2s}
+  #stage.transparente{background:repeating-conic-gradient(#3a3a3a 0% 25%,#2b2b2b 0% 50%) 50%/28px 28px}
+  #stage.verde{background:#00b140}
+  #avatarWrap{width:min(88%,430px);line-height:0;transform-origin:50% 100%;will-change:transform}
+  #avatarWrap.hablando{animation:bote .28s ease-in-out infinite alternate}
+  @keyframes bote{from{transform:translateY(0) scale(1)}to{transform:translateY(-9px) scale(1.015)}}
+  #avatar{width:100%;height:auto;display:block;filter:drop-shadow(0 14px 24px rgba(0,0,0,.45))}
+  #estado{position:absolute;top:12px;left:12px;background:rgba(0,0,0,.55);padding:6px 12px;border-radius:999px;font-size:13px}
+  /* Panel */
+  .panel{background:var(--panel);border:1px solid #3d2a6b;border-radius:20px;padding:16px;display:flex;flex-direction:column;gap:14px}
+  label{font-size:14px;color:var(--muted);display:block;margin-bottom:6px}
+  textarea{width:100%;min-height:110px;resize:vertical;border-radius:14px;border:2px solid #4a3485;background:#1a1130;color:#fff;padding:12px;font-size:18px;font-family:inherit}
+  textarea:focus{outline:none;border-color:var(--accent)}
+  .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+  button{cursor:pointer;border:none;border-radius:14px;padding:13px 18px;font-size:16px;font-weight:700;font-family:inherit}
+  #btnHablar{background:linear-gradient(135deg,var(--accent),var(--accent2));color:#fff;flex:1;font-size:19px;padding:16px}
+  #btnParar{background:#3a2a63;color:#fff}
+  #btnMicro{background:#173d2a;color:#7dffb0;border:2px solid #2c7a4b}
+  #btnMicro.activo{background:#2c7a4b;color:#fff}
+  select,input[type=color]{background:#1a1130;color:#fff;border:2px solid #4a3485;border-radius:10px;padding:9px;font-size:15px;font-family:inherit}
+  input[type=range]{flex:1;accent-color:var(--accent)}
+  .fondo-btn{background:#1a1130;color:#fff;border:2px solid #4a3485;padding:9px 13px;font-size:14px}
+  .fondo-btn.sel{border-color:var(--accent);background:#3a1c56}
+  .frases button{background:#1a1130;color:var(--muted);border:1.5px solid #4a3485;padding:8px 12px;font-size:14px;font-weight:600}
+  details{background:#1a1130;border-radius:14px;padding:12px 14px}
+  details summary{cursor:pointer;font-weight:700;font-size:15px}
+  details ol{margin:10px 0 4px 20px;line-height:1.65;font-size:15px;color:#e9e2ff}
+  details code{background:#000;padding:2px 6px;border-radius:6px;font-size:13px;word-break:break-all}
+  .mini{font-size:13px;color:var(--muted);line-height:1.5}
+  /* Modo OBS: solo avatar, fondo transparente real */
+  body.obs{background:transparent}
+  body.obs header,body.obs .panel,body.obs #estado{display:none}
+  body.obs main{display:block;padding:0;max-width:none}
+  body.obs #stage{background:transparent;border-radius:0;min-height:100vh}
+  body.obs #avatarWrap{width:min(96vw,620px)}
+</style>
+</head>
+<body>
+<header>
+  <h1>🎤 Mi VTuber</h1>
+  <p>Escribe lo que quieras y tu avatar lo dice en voz alta, moviendo la boca y parpadeando. No hay que instalar nada.</p>
+</header>
+<main>
+  <section id="stage" aria-label="Tu avatar">
+    <div id="estado">💤 En reposo</div>
+    <div id="avatarWrap"><img id="avatar" src="boca_cerrada.webp" alt="Tu avatar chibi de pelo oscuro con mechas moradas y orejas de lobo"></div>
+  </section>
+
+  <section class="panel">
+    <div>
+      <label for="texto">1. Escribe aquí lo que quieres que diga:</label>
+      <textarea id="texto" placeholder="Ejemplo: ¡Hola a todos! Bienvenidos a mi directo…">¡Hola! Soy tu avatar. Escribe algo arriba y pulsa el botón rosa para que lo diga.</textarea>
+    </div>
+    <div class="row">
+      <button id="btnHablar">▶ ¡QUE LO DIGA!</button>
+      <button id="btnParar">⏹ Parar</button>
+    </div>
+    <div class="row frases">
+      <span class="mini">Frases rápidas:</span>
+      <button data-frase="¡Hola a todos! ¡Bienvenidos!">👋 Hola</button>
+      <button data-frase="¡Muchas gracias por estar aquí!">💜 Gracias</button>
+      <button data-frase="¡Vamos a darle caña!">🔥 ¡Vamos!</button>
+      <button data-frase="Ahora volvemos, ¡no os vayáis!">⏸ Ahora vuelvo</button>
+    </div>
+    <div>
+      <label for="voz">2. Elige la voz:</label>
+      <select id="voz" style="width:100%"></select>
+    </div>
+    <div class="row">
+      <div style="flex:1;min-width:140px"><label for="velocidad">Velocidad</label><input type="range" id="velocidad" min="0.7" max="1.4" step="0.05" value="1"></div>
+      <div style="flex:1;min-width:140px"><label for="tono">Tono (agudo / grave)</label><input type="range" id="tono" min="0.5" max="1.8" step="0.05" value="1.1"></div>
+    </div>
+    <div>
+      <label>3. Fondo detrás del avatar:</label>
+      <div class="row">
+        <button class="fondo-btn sel" data-fondo="morado">🟣 Morado</button>
+        <button class="fondo-btn" data-fondo="transparente">🏁 Transparente</button>
+        <button class="fondo-btn" data-fondo="verde">🟢 Verde (croma)</button>
+        <input type="color" id="colorFondo" value="#2d1b4e" title="Elige cualquier color">
+        <label class="fondo-btn" style="margin:0;cursor:pointer">🖼 Subir foto<input type="file" id="fotoFondo" accept="image/*" hidden></label>
+      </div>
+    </div>
+    <div class="row">
+      <button id="btnMicro">🎙 Hablar con MI voz (micrófono)</button>
+    </div>
+    <p class="mini">Con el micrófono, el avatar mueve la boca con TU voz de verdad, sin escribir nada. Pulsa el botón y acepta el permiso del micrófono.</p>
+    <details>
+      <summary>📺 ¿Cómo lo meto en OBS para streamear?</summary>
+      <ol>
+        <li>Abre esta misma página, pero añade <code>?obs</code> al final de la dirección. Ejemplo: <code id="urlObs"></code></li>
+        <li>En OBS pulsa el <b>+</b> de Fuentes y elige <b>Fuente de navegador</b>.</li>
+        <li>Pega esa dirección, pon ancho 800 y alto 1000, y acepta.</li>
+        <li>Ya está: el avatar sale sin fondo sobre tu juego. Escríbele desde esta pestaña normal y habla en la otra.</li>
+      </ol>
+      <p class="mini">Truco: ten abiertas las dos pestañas, la normal para escribir y la de OBS dentro del programa.</p>
+    </details>
+    <details>
+      <summary>❓ Ayuda rápida</summary>
+      <ol>
+        <li><b>No se oye:</b> sube el volumen y prueba con Google Chrome o Edge, que traen las mejores voces en español.</li>
+        <li><b>No sale ninguna voz en español:</b> cambia el desplegable de voz; si sigue igual, abre la página en Chrome.</li>
+        <li><b>El avatar no se mueve:</b> pulsa «¡QUE LO DIGA!» otra vez; algunos navegadores piden un primer clic.</li>
+      </ol>
+    </details>
+  </section>
+</main>
+<script>
+const $=s=>document.querySelector(s);
+const img=$('#avatar'), wrap=$('#avatarWrap'), estado=$('#estado'), stage=$('#stage');
+const SRC={cerrada:'boca_cerrada.webp',media:'boca_media.webp',abierta:'boca_abierta.webp',parpadeo:'parpadeo.webp'};
+// Precarga para que no parpadee la carga al cambiar
+Object.values(SRC).forEach(s=>{const i=new Image();i.src=s});
+let hablando=false, bocaTimer=null, parpadeoTimer=null;
+
+// ---- Parpadeo automático ----
+function parpadear(){
+  if(!hablando){ img.src=SRC.parpadeo; setTimeout(()=>{ if(!hablando) img.src=SRC.cerrada; },150); }
+  else { const prev=img.src; img.src=SRC.parpadeo; setTimeout(()=>{ if(hablando) img.src=SRC.media; },110); }
+  parpadeoTimer=setTimeout(parpadear, 2200+Math.random()*2800);
+}
+parpadeoTimer=setTimeout(parpadear,1800);
+
+// ---- Voces ----
+let voces=[];
+function cargarVoces(){
+  voces=speechSynthesis.getVoices();
+  const sel=$('#voz'); sel.innerHTML='';
+  const es=voces.filter(v=>v.lang && v.lang.toLowerCase().startsWith('es'));
+  const lista=es.length?es:voces;
+  lista.forEach((v,i)=>{const o=document.createElement('option');o.value=voces.indexOf(v);o.textContent=(es.length?'':'')+v.name.replace(/Microsoft |Google /g,'')+' ('+v.lang+')';sel.appendChild(o)});
+  if(!lista.length){const o=document.createElement('option');o.textContent='Voz del sistema (por defecto)';o.value='-1';sel.appendChild(o)}
+}
+if('speechSynthesis' in window){ cargarVoces(); speechSynthesis.onvoiceschanged=cargarVoces; }
+
+// ---- Hablar ----
+function empezarBoca(){
+  hablando=true; wrap.classList.add('hablando'); estado.textContent='🗣 ¡Hablando!';
+  const ciclo=()=>{ if(!hablando) return; img.src = Math.random()<0.55?SRC.abierta:SRC.media; bocaTimer=setTimeout(ciclo, 110+Math.random()*110); };
+  ciclo();
+}
+function pararBoca(){
+  hablando=false; wrap.classList.remove('hablando'); estado.textContent='💤 En reposo';
+  if(bocaTimer) clearTimeout(bocaTimer); img.src=SRC.cerrada;
+}
+function hablar(){
+  const texto=$('#texto').value.trim(); if(!texto) return;
+  if(!('speechSynthesis' in window)){ alert('Tu navegador no tiene voz. Abre esta página en Google Chrome o Microsoft Edge.'); return; }
+  speechSynthesis.cancel();
+  const u=new SpeechSynthesisUtterance(texto);
+  u.lang='es-ES';
+  const vi=parseInt($('#voz').value,10); if(vi>=0 && voces[vi]) u.voice=voces[vi];
+  u.rate=parseFloat($('#velocidad').value); u.pitch=parseFloat($('#tono').value);
+  u.onstart=empezarBoca; u.onend=pararBoca; u.onerror=pararBoca;
+  // Algunos navegadores no lanzan onstart fiable: arrancamos también a mano
+  setTimeout(()=>{ if(speechSynthesis.speaking && !hablando) empezarBoca(); },180);
+  speechSynthesis.speak(u);
+}
+$('#btnHablar').addEventListener('click',hablar);
+$('#btnParar').addEventListener('click',()=>{ speechSynthesis.cancel(); pararBoca(); });
+$('#texto').addEventListener('keydown',e=>{ if(e.key==='Enter' && (e.ctrlKey||e.metaKey)) hablar(); });
+document.querySelectorAll('[data-frase]').forEach(b=>b.addEventListener('click',()=>{ $('#texto').value=b.dataset.frase; hablar(); }));
+
+// ---- Fondo ----
+const fondoBtns=document.querySelectorAll('.fondo-btn[data-fondo]');
+function marcarFondo(btn){ fondoBtns.forEach(b=>b.classList.remove('sel')); if(btn) btn.classList.add('sel'); }
+fondoBtns.forEach(b=>b.addEventListener('click',()=>{
+  stage.classList.remove('transparente','verde'); stage.style.background='';
+  if(b.dataset.fondo==='transparente') stage.classList.add('transparente');
+  if(b.dataset.fondo==='verde') stage.classList.add('verde');
+  if(b.dataset.fondo==='morado') stage.style.background='radial-gradient(120% 100% at 50% 0%,#4c2a85 0%,#2d1b4e 55%,#1d1136 100%)';
+  marcarFondo(b);
+}));
+$('#colorFondo').addEventListener('input',e=>{ stage.classList.remove('transparente','verde'); stage.style.background=e.target.value; marcarFondo(null); });
+$('#fotoFondo').addEventListener('change',e=>{
+  const f=e.target.files[0]; if(!f) return;
+  const url=URL.createObjectURL(f); stage.classList.remove('transparente','verde');
+  stage.style.background=`url(${url}) center/cover no-repeat`; marcarFondo(null);
+});
+
+// ---- Modo micrófono: la boca sigue tu voz real ----
+let microActivo=false, audioCtx=null, rafId=null;
+$('#btnMicro').addEventListener('click', async ()=>{
+  if(microActivo){ microActivo=false; $('#btnMicro').classList.remove('activo'); $('#btnMicro').textContent='🎙 Hablar con MI voz (micrófono)'; pararBoca(); if(rafId) cancelAnimationFrame(rafId); return; }
+  try{
+    const stream=await navigator.mediaDevices.getUserMedia({audio:true});
+    audioCtx=audioCtx||new (window.AudioContext||window.webkitAudioContext)();
+    const srcNode=audioCtx.createMediaStreamSource(stream);
+    const analyser=audioCtx.createAnalyser(); analyser.fftSize=512; srcNode.connect(analyser);
+    const data=new Uint8Array(analyser.frequencyBinCount);
+    microActivo=true; $('#btnMicro').classList.add('activo'); $('#btnMicro').textContent='⏹ Parar micrófono'; estado.textContent='🎙 Escuchando tu voz…';
+    wrap.classList.add('hablando');
+    const loop=()=>{
+      if(!microActivo) return;
+      analyser.getByteFrequencyData(data);
+      let suma=0; for(let i=0;i<data.length;i++) suma+=data[i];
+      const vol=suma/data.length;
+      img.src = vol>38 ? SRC.abierta : (vol>20 ? SRC.media : SRC.cerrada);
+      rafId=requestAnimationFrame(loop);
+    }; loop();
+  }catch(err){ alert('No se pudo abrir el micrófono. Acepta el permiso cuando el navegador lo pida.'); }
+});
+
+// ---- Modo OBS ----
+if(new URLSearchParams(location.search).has('obs')) document.body.classList.add('obs');
+$('#urlObs').textContent=location.href.split('?')[0]+'?obs';
+</script>
+</body>
+</html>
