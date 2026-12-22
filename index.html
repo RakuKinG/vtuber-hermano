@@ -20,10 +20,7 @@
   #stage.transparente::after{display:none}
   #stage.verde{background:#00b140}
   #stage.verde::after{display:none}
-  #avatarWrap{position:relative;width:min(92%,520px);aspect-ratio:1/1;line-height:0;transform-origin:50% 100%;animation:respira 3.6s ease-in-out infinite;will-change:transform;z-index:1}
-  @keyframes respira{0%,100%{transform:translateY(0) scale(1)}50%{transform:translateY(-5px) scale(1.012)}}
-  #avatarWrap.hablando{animation:bote .24s ease-in-out infinite alternate}
-  @keyframes bote{from{transform:translateY(0) scale(1.01) rotate(-.4deg)}to{transform:translateY(-13px) scale(1.03) rotate(.4deg)}}
+  #avatarWrap{position:relative;width:min(92%,520px);aspect-ratio:1/1;line-height:0;transform-origin:50% 100%;will-change:transform;z-index:1}
   .capa{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;opacity:0;transition:opacity 55ms linear;filter:drop-shadow(0 18px 28px rgba(0,0,0,.5))}
   .capa.on{opacity:1}
   #estado{position:absolute;top:14px;left:14px;background:rgba(10,5,25,.62);backdrop-filter:blur(6px);padding:7px 14px;border-radius:999px;font-size:13px;z-index:2;border:1px solid rgba(255,255,255,.14)}
@@ -69,6 +66,7 @@
       <img class="capa" id="c-media" src="boca_media.webp" alt="">
       <img class="capa" id="c-abierta" src="boca_abierta.webp" alt="">
       <img class="capa" id="c-parpadeo" src="parpadeo.webp" alt="">
+      <img class="capa" id="c-parpadeo-hablando" src="parpadeo_hablando.webp" alt="">
     </div>
   </section>
 
@@ -133,18 +131,31 @@
 <script>
 const $=s=>document.querySelector(s);
 const wrap=$('#avatarWrap'), estado=$('#estado'), stage=$('#stage');
-const capas={cerrada:$('#c-cerrada'),media:$('#c-media'),abierta:$('#c-abierta'),parpadeo:$('#c-parpadeo')};
+const capas={cerrada:$('#c-cerrada'),media:$('#c-media'),abierta:$('#c-abierta'),parpadeo:$('#c-parpadeo'),parpadeoH:$('#c-parpadeo-hablando')};
 let actual='cerrada';
 function mostrar(nombre){
   if(nombre===actual) return;
   capas[actual].classList.remove('on'); capas[nombre].classList.add('on'); actual=nombre;
 }
-let hablando=false, bocaTimer=null;
+let hablando=false, bocaTimer=null, nivelHabla=0; // 0 reposo -> 1 hablando, con rampa suave
 
-// ---- Parpadeo automático (con fundido, sin saltos) ----
+// Movimiento continuo a 60 fps: nada de saltos. Respiración en reposo y
+// bote suave al hablar, interpolado con senos.
+(function mover(){
+  const t=performance.now()/1000;
+  nivelHabla += ((hablando?1:0)-nivelHabla)*0.06;
+  const respiracion=Math.sin(t*1.5)*3.5;
+  const boteHabla=Math.abs(Math.sin(t*7.2))* -11 * nivelHabla;
+  const balanceo=Math.sin(t*0.9)*0.5 + Math.sin(t*7.2)*0.35*nivelHabla;
+  const escala=1 + Math.sin(t*1.5)*0.008 + nivelHabla*0.018;
+  wrap.style.transform=`translateY(${(respiracion+boteHabla).toFixed(2)}px) rotate(${balanceo.toFixed(3)}deg) scale(${escala.toFixed(4)})`;
+  requestAnimationFrame(mover);
+})();
+
+// ---- Parpadeo: al hablar usa el frame de ojos cerrados CON la boca en marcha ----
 function parpadear(){
-  if(!hablando){ mostrar('parpadeo'); setTimeout(()=>{ if(!hablando) mostrar('cerrada'); },160); }
-  else { mostrar('parpadeo'); setTimeout(()=>{ if(hablando) mostrar('media'); },105); }
+  if(!hablando){ mostrar('parpadeo'); setTimeout(()=>{ if(!hablando) mostrar('cerrada'); },170); }
+  else { mostrar('parpadeoH'); setTimeout(()=>{ if(hablando) mostrar('media'); },115); }
   setTimeout(parpadear, 2300+Math.random()*2700);
 }
 setTimeout(parpadear,1700);
@@ -163,7 +174,7 @@ if('speechSynthesis' in window){ cargarVoces(); speechSynthesis.onvoiceschanged=
 
 // ---- Hablar: patrón de boca por sílabas, con fundido entre capas ----
 function empezarBoca(){
-  if(hablando) return; hablando=true; wrap.classList.add('hablando'); estado.textContent='🗣 ¡Hablando!';
+  if(hablando) return; hablando=true; estado.textContent='🗣 ¡Hablando!';
   const ciclo=()=>{
     if(!hablando) return;
     const r=Math.random();
@@ -173,7 +184,7 @@ function empezarBoca(){
   ciclo();
 }
 function pararBoca(){
-  hablando=false; wrap.classList.remove('hablando'); estado.textContent='💤 En reposo';
+  hablando=false; estado.textContent='💤 En reposo';
   if(bocaTimer) clearTimeout(bocaTimer); mostrar('cerrada');
 }
 function hablar(){
@@ -217,7 +228,7 @@ $('#fotoFondo').addEventListener('change',e=>{
 // ---- Micrófono: la boca sigue tu voz real ----
 let microActivo=false, audioCtx=null, rafId=null;
 $('#btnMicro').addEventListener('click', async ()=>{
-  if(microActivo){ microActivo=false; $('#btnMicro').classList.remove('activo'); $('#btnMicro').textContent='🎙 Hablar con MI voz (micrófono)'; wrap.classList.remove('hablando'); estado.textContent='💤 En reposo'; mostrar('cerrada'); if(rafId) cancelAnimationFrame(rafId); return; }
+  if(microActivo){ microActivo=false; $('#btnMicro').classList.remove('activo'); $('#btnMicro').textContent='🎙 Hablar con MI voz (micrófono)'; hablando=false; estado.textContent='💤 En reposo'; mostrar('cerrada'); if(rafId) cancelAnimationFrame(rafId); return; }
   try{
     const stream=await navigator.mediaDevices.getUserMedia({audio:true});
     audioCtx=audioCtx||new (window.AudioContext||window.webkitAudioContext)();
@@ -225,7 +236,7 @@ $('#btnMicro').addEventListener('click', async ()=>{
     const analyser=audioCtx.createAnalyser(); analyser.fftSize=512; srcNode.connect(analyser);
     const data=new Uint8Array(analyser.frequencyBinCount);
     microActivo=true; $('#btnMicro').classList.add('activo'); $('#btnMicro').textContent='⏹ Parar micrófono'; estado.textContent='🎙 Escuchando tu voz…';
-    wrap.classList.add('hablando');
+    hablando=true;
     const loop=()=>{
       if(!microActivo) return;
       analyser.getByteFrequencyData(data);
