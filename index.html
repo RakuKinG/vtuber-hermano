@@ -167,9 +167,15 @@ function hablar(){
   u.lang='es-ES';
   const vi=parseInt($('#voz').value,10); if(vi>=0 && voces[vi]) u.voice=voces[vi];
   u.rate=parseFloat($('#velocidad').value); u.pitch=parseFloat($('#tono').value);
-  u.onstart=empezarBoca; u.onend=pararBoca; u.onerror=pararBoca;
-  // Algunos navegadores no lanzan onstart fiable: arrancamos también a mano
-  setTimeout(()=>{ if(speechSynthesis.speaking && !hablando) empezarBoca(); },180);
+  u.onstart=empezarBoca; u.onend=pararBoca; u.onerror=()=>{ /* la animación de reserva sigue hasta su tiempo */ };
+  // Animación inmediata al pulsar: la boca se mueve desde el primer momento,
+  // aunque el navegador tarde en arrancar la voz.
+  empezarBoca();
+  // Reserva: si la voz no arranca o no existe en este navegador, el avatar
+  // igualmente «habla» visualmente un tiempo acorde al texto.
+  const duracion=Math.min(20000, Math.max(2000, texto.length*95));
+  setTimeout(()=>{ if(!speechSynthesis.speaking && !speechSynthesis.pending) pararBoca(); }, duracion);
+  try{ speechSynthesis.resume(); }catch(e){}
   speechSynthesis.speak(u);
 }
 $('#btnHablar').addEventListener('click',hablar);
